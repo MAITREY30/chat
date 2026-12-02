@@ -49,4 +49,4 @@ Use `git commit -s` (or `--signoff`) so git adds `Signed-off-by: Your Name <emai
 
 ## Web bundle
 
-`src/app.generated.js` and `public/_app/` are built from `web/`, not committed (so PRs never conflict on them). After a fresh clone or a change under `web/`, run `cd web && bun install && bun run build` before `bun test`. CI, deploy and the pre-push hook build it for you.
+`src/app.generated.js` and `public/_app/` are built from `web/`, not committed (so PRs never conflict on them). After a fresh clone or a change under `web/`, run `bun install && cd web && bun install && bun run build` before `bun test`. CI, deploy and the pre-push hook build it for you.
