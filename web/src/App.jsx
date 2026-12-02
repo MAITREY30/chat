@@ -243,17 +243,51 @@ function useNarrow(px) {
 // The languages the chat is written in. Each one is its own page (/ is English), so a choice is a visit to that page; the
 // choice is also kept in chat_lang, which the page scripts read.
 const LANG_PAGES = [['en', 'English', '/'], ['ja', '日本語', '/ja/'], ['zh', '中文', '/zh/'], ['hi', 'हिन्दी', '/hi/'], ['de', 'Deutsch', '/de/'], ['uk', 'Українська', '/uk/'], ['nl', 'Nederlands', '/nl/'], ['ar', 'العربية', '/ar/'], ['fr', 'Français', '/fr/'], ['es', 'Español', '/es/']];
-function langItems() {
+// The pill shows a short label: the code for Latin and right-to-left scripts, the native name for Japanese and Chinese.
+const LANG_SHORT = {ja: '日本語', zh: '中文'};
+
+// The language pill: a globe and the current language, no chevron. A real <details>, so the keyboard and screen readers work
+// without script. Escape, a click outside or focus leaving closes it. A row is a link to that language's page and keeps the
+// choice in chat_lang. The browser language never redirects.
+function LangPill() {
+  const ref = useRef(null);
   const cur = document.documentElement.lang || 'en';
-  return LANG_PAGES.map(([code, name, path]) => ({
-    label: name,
-    description: code === cur ? 'Current language' : undefined,
-    isDisabled: code === cur,
-    onClick: () => {
-      try { localStorage.setItem('chat_lang', code); } catch { /* private mode: the page still switches */ }
-      location.href = path;
-    },
-  }));
+  const short = LANG_SHORT[cur] || cur.toUpperCase();
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return undefined;
+    const outside = (e) => { if (d.open && !d.contains(e.target)) d.open = false; };
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || !d.open) return;
+      d.open = false;
+      d.querySelector('summary')?.focus();
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, []);
+  return (
+    <details ref={ref} className="chat-lang">
+      <summary aria-label="Language"><Icon icon={GlobeAltIcon} size="sm" /><span>{short}</span></summary>
+      <div className="chat-lang-menu">
+        {LANG_PAGES.map(([code, name, path]) => {
+          const current = code === cur;
+          return (
+            <a key={code} href={path} hrefLang={code} lang={code} className="chat-lang-row" aria-current={current ? 'true' : undefined}
+              onClick={() => { try { localStorage.setItem('chat_lang', code); } catch { /* private mode: the link still switches */ } }}>
+              <span>{name}</span>
+              {current && <span className="chat-lang-check" aria-hidden="true">✓</span>}
+            </a>
+          );
+        })}
+      </div>
+    </details>
+  );
 }
 
 function HeaderEnd({explain, onExplain, scheme, onLook, onSettings}) {
@@ -267,13 +301,12 @@ function HeaderEnd({explain, onExplain, scheme, onLook, onSettings}) {
       <HStack gap={1} align="center" className="chat-head-end">
         {signIn && !tiny && <Button label="Start free with GitHub" size="sm" variant="primary" href={HERO_SIGNIN} className={guest ? 'next-cta' : undefined} data-next-cta={guest ? '' : undefined} />}
         {BOOT.login && !BOOT.anon && !tiny && <Badge label={userLabel()} />}
+        <LangPill />
         <MoreMenu label="More: explain, look, AI model" size="sm" presentation="adaptive" alignment="end" items={[
           ...(guest ? [{label: 'You are a guest', description: 'Sign in with GitHub to keep your chats and get more free tasks', isDisabled: true}, {type: 'divider'}] : []),
           ...(signIn && tiny ? [{label: 'Start free with GitHub', description: 'No card. Keep your chats and get more free tasks', icon: KeyIcon, onClick: () => { location.href = HERO_SIGNIN; }}] : []),
           {label: explain ? 'Leave explain mode' : 'Explain', description: 'Tap anything to read what it does, without running it', icon: QuestionMarkCircleIcon, onClick: onExplain},
           {label: 'Look: ' + (LOOKS[scheme] || scheme), description: 'Tap to switch to ' + LOOKS[nextLook(scheme)], icon: SunIcon, onClick: onLook},
-          {type: 'divider'},
-          ...langItems(),
           {type: 'divider'},
           {label: 'Settings and usage', description: 'Free tasks left today, your account, the AI model and keys', icon: Cog6ToothIcon, onClick: onSettings},
         ]} />
@@ -282,9 +315,7 @@ function HeaderEnd({explain, onExplain, scheme, onLook, onSettings}) {
   }
   return (
     <HStack gap={1}>
-      <Tip title="Language" text="Choose the language of this chat.">
-        <span><MoreMenu label={'Language: ' + ((LANG_PAGES.find(([c]) => c === (document.documentElement.lang || 'en')) || LANG_PAGES[0])[1])} size="sm" presentation="adaptive" alignment="end" items={langItems()} /></span>
-      </Tip>
+      <LangPill />
       {BOOT.login ? <Tip text="Free tasks run on the free AI. The count resets every day."><span><Badge label={userLabel()} /></span></Tip> : <Button label="Start free with GitHub" size="sm" variant="primary" href={HERO_SIGNIN} />}
       {BOOT.anon && <Tip text="No card. Sign in with GitHub to keep your chats and get more free tasks."><Button label="Start free with GitHub" size="sm" variant="primary" className="next-cta" data-next-cta="" href={HERO_SIGNIN} /></Tip>}
       <Tip passThrough keys={KEYS.explain} text="Explain mode: tap anything to read what it does, without running it. Needed on phones, which have no hover."><Button label={explain ? 'Leave explain mode' : 'Explain'} variant={explain ? 'primary' : 'ghost'} size="sm" icon={<Icon icon={QuestionMarkCircleIcon} size="sm" />} onClick={onExplain} /></Tip>
