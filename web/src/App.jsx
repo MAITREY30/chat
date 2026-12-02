@@ -1,4 +1,5 @@
 import { keepComposerFocused } from './autofocus.js';
+import { LANG_PAGES, LANG_SHORT, langHref } from './lang-pill.js';
 import {useState, useEffect, useRef, useCallback} from 'react';
 import {focusComposer, focusComposerEnd, AnswerBar, AnswerMenu, AskFirst, ShortcutHints, LongPill, PLACEHOLDER, frame, readSlash, useAnswerKeys, useHeldModifier} from './Modes.jsx';
 import {Tip, ExplainContext} from './Tip.jsx';
@@ -240,19 +241,15 @@ function useNarrow(px) {
   return on;
 }
 
-// The languages the chat is written in. Each one is its own page (/ is English), so a choice is a visit to that page; the
-// choice is also kept in chat_lang, which the page scripts read.
-const LANG_PAGES = [['en', 'English', '/'], ['ja', '日本語', '/ja/'], ['zh', '中文', '/zh/'], ['hi', 'हिन्दी', '/hi/'], ['de', 'Deutsch', '/de/'], ['uk', 'Українська', '/uk/'], ['nl', 'Nederlands', '/nl/'], ['ar', 'العربية', '/ar/'], ['fr', 'Français', '/fr/'], ['es', 'Español', '/es/']];
-// The pill shows a short label: the code for Latin and right-to-left scripts, the native name for Japanese and Chinese.
-const LANG_SHORT = {ja: '日本語', zh: '中文'};
-
 // The language pill: a globe and the current language, no chevron. A real <details>, so the keyboard and screen readers work
-// without script. Escape, a click outside or focus leaving closes it. A row is a link to that language's page and keeps the
-// choice in chat_lang. The browser language never redirects.
+// without script. Escape, a click outside or focus leaving closes it. A row is a link to the same page in that language (or the
+// language's home page), and keeps the choice in chat_lang. The browser language never redirects.
 function LangPill() {
   const ref = useRef(null);
   const cur = document.documentElement.lang || 'en';
   const short = LANG_SHORT[cur] || cur.toUpperCase();
+  // The rows read the page and its #chat= hash when the pill opens, so they follow the chat that is open now.
+  const [here, setHere] = useState(() => ({path: location.pathname, hash: location.hash}));
   useEffect(() => {
     const d = ref.current;
     if (!d) return undefined;
@@ -272,13 +269,13 @@ function LangPill() {
     };
   }, []);
   return (
-    <details ref={ref} className="chat-lang">
+    <details ref={ref} className="chat-lang" onToggle={(e) => { if (e.currentTarget.open) setHere({path: location.pathname, hash: location.hash}); }}>
       <summary aria-label="Language"><Icon icon={GlobeAltIcon} size="sm" /><span>{short}</span></summary>
       <div className="chat-lang-menu">
         {LANG_PAGES.map(([code, name, path]) => {
           const current = code === cur;
           return (
-            <a key={code} href={path} hrefLang={code} lang={code} className="chat-lang-row" aria-current={current ? 'true' : undefined}
+            <a key={code} href={langHref(here.path, path, here.hash)} hrefLang={code} lang={code} className="chat-lang-row" aria-current={current ? 'true' : undefined}
               onClick={() => { try { localStorage.setItem('chat_lang', code); } catch { /* private mode: the link still switches */ } }}>
               <span>{name}</span>
               {current && <span className="chat-lang-check" aria-hidden="true">✓</span>}
@@ -294,8 +291,9 @@ function HeaderEnd({explain, onExplain, scheme, onLook, onSettings}) {
   const {isMobile} = useAppShellMobile();
   const guest = BOOT.login && BOOT.anon;
   const signIn = !BOOT.login || BOOT.anon;
-  // Below 340 px Sign in moves into the more menu, so every button stays on screen (#358).
-  const tiny = useNarrow(340);
+  // Up to 420 px the bar holds the menu, the language pill and More, so Sign in and the account badge move into the more menu.
+  // Without that, the Sign in button (about 150 px) and the pill (about 60 to 75 px) push the mode control off a 360 to 420 px bar.
+  const tiny = useNarrow(420);
   if (isMobile) {
     return (
       <HStack gap={1} align="center" className="chat-head-end">

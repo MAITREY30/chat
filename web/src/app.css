@@ -71,6 +71,9 @@ html[data-scheme=earth] .chat-lang-menu,html[data-scheme=dark] .chat-lang-menu{b
 .chat-lang-row[aria-current=true]{font-weight:600}
 .chat-lang-check{color:#6EE7A0}
 @media (pointer:coarse){.chat-lang>summary{min-height:44px;min-width:44px}}
+/* Phone bar up to 420 px (App.jsx HeaderEnd moves Sign in into More there): the pill is narrower, about 55 px for EN and 75 px for
+   日本語, so the title and the mode control keep their room at 360 px. */
+@media (max-width:420px){.chat-lang>summary{padding:0 .55rem;gap:.3rem}}
 
 /* Cards a turn shows beside its text (web/src/Cards.jsx), ported from /classic. */
 .wg, .wcard { border: 1px solid var(--color-border, #8883); border-radius: 12px; padding: 12px 14px; max-width: 640px; font-size: 14px; background: var(--color-background-surface, #fff); }

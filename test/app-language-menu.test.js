@@ -2,41 +2,47 @@
 // serves, so the pill must list exactly the languages the server knows, with the same paths.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'bun:test';
+import { LANG_PAGES, langHref, normPath } from '../web/src/lang-pill.js';
 
 const app = readFileSync(new URL('../web/src/App.jsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../web/src/app.css', import.meta.url), 'utf8');
 const page = readFileSync(new URL('../src/app-page.js', import.meta.url), 'utf8');
 const index = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
 
-const block = app.slice(app.indexOf('const LANG_PAGES = ['), app.indexOf('];', app.indexOf('const LANG_PAGES = [')) + 2);
-const menu = [...block.matchAll(/\['([a-z]{2})', '[^']+', '(\/[a-z]{0,2}\/?)'\]/g)].map((m) => [m[1], m[2]]);
 const pill = app.slice(app.indexOf('function LangPill()'), app.indexOf('function HeaderEnd('));
+const served = page.match(/const LANGS = \[([^\]]+)\]/)[1].match(/'([a-z]{2})'/g).map((s) => s.replace(/'/g, ''));
 
-test('the pill lists English plus every language the server serves', () => {
-  const served = page.match(/const LANGS = \[([^\]]+)\]/)[1].match(/'([a-z]{2})'/g).map((s) => s.replace(/'/g, ''));
-  expect(menu.map(([c]) => c)).toEqual(['en', ...served.filter((c) => c !== 'en')]);
-  expect(menu[0][0]).toBe('en');
+// Behaviour of the row links, run for real (lang-pill.js has no DOM or React imports).
+test('the pill lists English plus every language the server serves, English first', () => {
+  expect(LANG_PAGES.map(([c]) => c)).toEqual(['en', ...served.filter((c) => c !== 'en')]);
 });
 
-test('each row points at the page for its language', () => {
-  for (const [code, path] of menu) {
-    if (code === 'en') expect(path).toBe('/');
-    else expect(path).toBe(`/${code}/`);
-  }
+test('each row path is the language home page', () => {
+  for (const [code, , path] of LANG_PAGES) expect(normPath(path)).toBe(code === 'en' ? '/' : `/${code}`);
 });
 
-test('the server routes every non-English row path', () => {
-  for (const [code, path] of menu) {
-    if (code !== 'en') expect(index).toContain(`'/${code}'`);
-    expect(path.endsWith('/') || path === '/').toBe(true);
-  }
+test('the server routes every non-English home path', () => {
+  for (const [code] of LANG_PAGES) if (code !== 'en') expect(index).toContain(`'/${code}'`);
 });
 
-test('the pill is a details/summary with an accessible name and rows carry hreflang and lang', () => {
+test('a row on a home page goes to the same page in that language and keeps the chat hash', () => {
+  expect(langHref('/', '/ja/', '#chat=abc')).toBe('/ja/#chat=abc');
+  expect(langHref('/ja/', '/de/', '')).toBe('/de/');
+  expect(langHref('/ja', '/', '#chat=xyz')).toBe('/#chat=xyz');
+});
+
+test('a row on /settings or /reviews falls back to that language home page', () => {
+  expect(langHref('/settings', '/de/', '')).toBe('/de/');
+  expect(langHref('/reviews', '/fr/', '#chat=abc')).toBe('/fr/');
+  expect(langHref('/reviews/', '/', '')).toBe('/');
+});
+
+test('the pill is a details/summary with an accessible name, and rows carry hreflang and lang', () => {
   expect(pill).toContain('<details');
   expect(pill).toContain('<summary aria-label="Language">');
   expect(pill).toContain('hrefLang={code}');
   expect(pill).toContain('lang={code}');
+  expect(pill).toContain('langHref(here.path, path, here.hash)');
 });
 
 test('the current language is marked with aria-current and a check, and still links', () => {
@@ -66,7 +72,12 @@ test('the pill sits in the header at every width: desktop and the phone bar besi
   expect(app).not.toContain("'Language: '");
 });
 
-test('the pill never wraps and keeps its size in the header', () => {
+test('the phone bar moves Sign in into More from 420 px down, so the pill fits beside More', () => {
+  expect(app).toContain('const tiny = useNarrow(420);');
+});
+
+test('the pill never wraps and keeps its size in the header, and is compact up to 420 px', () => {
   expect(css).toMatch(/\.chat-lang>summary\{[^}]*white-space:nowrap/);
   expect(css).toMatch(/\.chat-lang\{[^}]*flex:none/);
+  expect(css).toMatch(/@media \(max-width:420px\)\{\.chat-lang>summary\{padding:0 \.55rem/);
 });
